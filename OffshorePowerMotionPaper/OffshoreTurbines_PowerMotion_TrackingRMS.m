@@ -112,10 +112,15 @@ wavelengths = [2,3,4,5];
 wave_steepnesses = [0.06, 0.09, 0.12];
 
 % Colors per row
-row_colors.Row1 = flipud(slanCM(45, 2 * length(farm_spacings)));
-row_colors.Row2 = flipud(slanCM(47, 2 * length(farm_spacings)));
-row_colors.Row3 = flipud(slanCM(34, 2 * length(farm_spacings)));
-row_colors.Row4 = flipud(slanCM(35, 2 * length(farm_spacings)));
+% row_colors.Row1 = flipud(slanCM(45, 2 * length(farm_spacings)));
+% row_colors.Row2 = flipud(slanCM(47, 2 * length(farm_spacings)));
+% row_colors.Row3 = flipud(slanCM(34, 2 * length(farm_spacings)));
+% row_colors.Row4 = flipud(slanCM(35, 2 * length(farm_spacings)));
+
+row_colors.Row1 = flipud(slanCM('reds', 2 * length(farm_spacings)));
+row_colors.Row2 = flipud(slanCM('greens', 2 * length(farm_spacings)));
+row_colors.Row3 = flipud(slanCM('blues', 2 * length(farm_spacings)));
+row_colors.Row4 = flipud(slanCM('purples', 2 * length(farm_spacings)));
 
 % Scatter plot nomenclature
 marker_size = 100;
@@ -124,7 +129,7 @@ wave_shapes = {'o', '^', 'square', 'pentagram'};
 
 
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% COMPUTE STD OF EACH DOF: BOTH INLINE & STAGGERED
+% COMPUTE RMS OF EACH DOF: BOTH INLINE & STAGGERED
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 clc; fprintf('Computing RMS...\n\n')
@@ -155,10 +160,15 @@ for a = 1:length(farm_arrangements)
                     % Compute standard deviation
                     signal = full_tracking.(arrangement).(farm_spacing).(wave)(t).(DOF);
                     % Statistical filter
-                    % signal(abs(signal) > 3 * std(signal, 0, 'all', 'omitnan')) = nan;
+                    % signal(abs(signal) > 1 * std(signal, 0, 'all', 'omitnan') + mean(signal, 'all', 'omitnan')) = nan;
                     % % Outlier removal
                     % signal = filloutliers(signal, 'spline');
-                    deviations.(arrangement).(farm_spacing).(wave)(t).(DOF) = rms(signal, 'all', 'omitnan');
+
+                    %%% RMS
+                    % deviations.(arrangement).(farm_spacing).(wave)(t).(DOF) = rms(signal, 'all', 'omitnan');
+
+                    %%% Mean absolute fluctuation
+                    deviations.(arrangement).(farm_spacing).(wave)(t).(DOF) = mean(abs(signal - mean(signal, 'all', 'omitnan')), 'all', 'omitnan');
                 end
             end
         end
@@ -323,7 +333,7 @@ clear s w d t a farm_spacing caze waves wave DOF save_path arrangement signal
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 % Which turbine to plot
-turbine = 6;
+turbine = 5;
 row = turbineRow(turbine, farm_arrangement);
 colors = row_colors.(sprintf('Row%1.0f', row));
 
@@ -347,6 +357,7 @@ for d = 1:length(DOFs)
     title(sprintf('%s ($%s$): $\\sigma_{%s} / %s$', name, symb, symb, norm_symb), 'interpreter', 'latex', 'fontsize', 14)
     hold on 
 
+    % c = 1;
     % Loop through farm spacings
     for s = 1:length(farm_spacings)
         farm_spacing = ['SX', num2str(farm_spacings(s) * 10)];
@@ -368,17 +379,17 @@ for d = 1:length(DOFs)
                     % Normalizations
                     if ismember(DOF, translations)
                         amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
-                        normalization = amplitude;
-                        % normalization = 1;
+                        % normalization = amplitude;
+                        normalization = 1;
                     elseif ismember(DOF, rotations)
                         amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
-                        normalization = wave_steepness;
-                        % normalization = 1;
+                        % normalization = wave_steepness;
+                        normalization = 1;
                     end
     
                     % Convert rotations into rad
                     if ismember(DOF, rotations)
-                        scatter(amplitude / 0.15, deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization, marker_size, 'filled', ...
+                        scatter(wavelengths(w), deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization, marker_size, 'filled', ...
                                 'Marker', wave_shapes{w}, ...
                                 'MarkerFaceColor', colors(s,:), ...
                                 'MarkerFaceAlpha', steepness_alpha(st), ...
@@ -386,10 +397,12 @@ for d = 1:length(DOFs)
 
                         tmpX(w) = amplitude / 0.15;
                         tmpY(w) = deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization;
+
+                        % c = c + 1;
     
                     % Leave translations as is
                     else
-                        scatter(amplitude / 0.15, deviations.(farm_spacing).(wave)(turbine).(DOF) / normalization, marker_size, 'filled', ...
+                        scatter(wavelengths(w), deviations.(farm_spacing).(wave)(turbine).(DOF) / normalization, marker_size, 'filled', ...
                                 'Marker', wave_shapes{w}, ...
                                 'MarkerFaceColor', colors(s,:), ...
                                 'MarkerFaceAlpha', steepness_alpha(st), ...
@@ -397,6 +410,8 @@ for d = 1:length(DOFs)
 
                         tmpX(w) = amplitude / 0.15;
                         tmpY(w) = deviations.(farm_spacing).(wave)(turbine).(DOF) / normalization;
+
+                        % c = c + 1;
                     end
                 end
             end
@@ -406,6 +421,8 @@ for d = 1:length(DOFs)
 
         end
     end
+
+    
 
     % Legend
     if d == 1
@@ -444,12 +461,477 @@ for d = 1:length(DOFs)
 end
 xlabel(t, '$a / D$', 'Interpreter','latex')
 linkaxes(h, 'x')
+
+linkaxes(h(1:3), 'y')
+linkaxes(h(4:6), 'y')
 % xlim([1.5, 5.5])
-xlim([0, 0.1])
+% xlim([0, 0.1])
 % ylim([0, 2.2])
 
 clear d DOF name symb norm_symb h st wave_steepness steep s caze farm_spacing tmpX tmpY P
 clear w wave harmonic_ratio amplitude normalization leg row turbine t available_wave_cases
+
+
+
+
+
+
+
+%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PLOTTING: SANDBOXING
+% ROTATIONS PLOTTED AGAINST WAVELENGTH
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+tickFontSize = 8;
+labelFontSize = 10;
+
+
+
+centers = [3,5,8,10];
+% centers = 1:12;
+
+marker_size = 50;
+
+% Plotting
+clc; close all
+fig = figure('color', 'white', 'units', 'centimeters', 'Position', [10, 10, 16, 4]);
+t = tiledlayout(1, 3, 'padding', 'tight', 'tilespacing', 'tight');
+
+% Loop through DOF
+c = 1;
+for d = 4:length(DOFs)
+    DOF = DOFs{d};
+    
+    % Properly name DOF
+    name = DOF_names.(DOF);
+    symb = DOF_symbs.(DOF);
+   
+    % Plotting
+    h(c) = nexttile;
+    title(sprintf('%s ($%s$)', name, symb), 'interpreter', 'latex', 'fontsize', labelFontSize)
+    set(h(c), 'FontSize', tickFontSize)
+    set(h(c), 'TickLabelInterpreter', 'latex');
+    hold on 
+
+    % Collect values by turbine row and wavelength
+    % Average across wave steepnesses and farm spacings
+    row_wavelength_values = cell(4, length(wavelengths));
+
+    % SX50 extra wavelengths: collect by row and wavelength
+    extra_wavelengths_char = {'LM25', 'LM33'};
+    extra_wavelengths_num = [2.5, (5/1.5)];
+
+    extra_row_wavelength_values = cell(4, length(extra_wavelengths_num));
+
+    % Loop through farm spacings
+    for s = 1:length(farm_spacings)
+        farm_spacing = ['SX', num2str(farm_spacings(s) * 10)];
+        available_wave_cases = fieldnames(tracking.(farm_spacing));
+
+        % Loop through wave steepesses
+        wave_counter = 1;
+        for st = 1:length(wave_steepnesses)
+            wave_steepness = wave_steepnesses(st);
+            steep = compose('%02d', round(100 * wave_steepness));
+
+            % Loop through wavelengths
+            for w = 1:length(wavelengths)
+                wave = ['LM', num2str(wavelengths(w)), '_AK', steep{1}];
+
+                % Check that wave case is available in tracking data
+                if ismember(wave, available_wave_cases)
+    
+                    % Normalizations
+                    amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
+                    % normalization = wave_steepness;
+                    normalization = 1;
+    
+                    % Convert rotations into rad
+                    if ismember(DOF, rotations)
+
+                        for tt = 1:length(centers)
+                            turbine = centers(tt);
+
+                            row = turbineRow(turbine, farm_arrangement);
+                            colors = row_colors.(sprintf('Row%1.0f', row));
+
+                            % scatter(wavelengths(w), deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization, marker_size, 'filled', ...
+                            %         'Marker', wave_shapes{w}, ...
+                            %         'MarkerFaceColor', colors(s,:), ...
+                            %         'MarkerFaceAlpha', steepness_alpha(st), ...
+                            %         'HandleVisibility','off');
+
+                            scatter(wavelengths(w), deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization, marker_size, 'filled', ...
+                                    'Marker', 'o', ...
+                                    'MarkerFaceColor', colors(s,:), ...
+                                    'MarkerFaceAlpha', 0.5, ...
+                                    'HandleVisibility','off');
+    
+                            tmpY(wave_counter) = deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization;
+                            
+                            % Collect values for this turbine row and wavelength
+                            row_wavelength_values{row,w}(end+1) = tmpY(wave_counter);
+
+                            wave_counter = wave_counter + 1;
+                        end
+                    end
+                end
+            end
+
+
+
+            %%% SX50 extra wavelength cases
+            extra_wavelengths_char = {'LM25', 'LM33'};
+            extra_wavelengths_num = [2.5, (5/1.5)];
+
+            if strcmp(farm_spacing, 'SX50')
+                for j = 1:length(extra_wavelengths_num)
+
+                    wave = [extra_wavelengths_char{j}, '_AK', steep{1}];
+
+                    % Check that wave case is available in tracking data
+                    if ismember(wave, available_wave_cases)
+        
+                        % Normalizations
+                        amplitude = (wave_steepness * extra_wavelengths_num(j) * 0.15) / (2 * pi);
+                        % normalization = wave_steepness;
+                        normalization = 1;
+        
+                        % Convert rotations into rad
+                        if ismember(DOF, rotations)
+    
+                            for tt = 1:length(centers)
+                                turbine = centers(tt);
+    
+                                row = turbineRow(turbine, farm_arrangement);
+                                colors = row_colors.(sprintf('Row%1.0f', row));
+    
+                                scatter(extra_wavelengths_num(j), deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization, marker_size, 'filled', ...
+                                        'Marker', 'o', ...
+                                        'MarkerFaceColor', colors(s,:), ...
+                                        'MarkerFaceAlpha', 0.5, ...
+                                        'HandleVisibility','off');
+
+                                % Collect values for this row and extra wavelength
+                                value = deg2rad(deviations.(farm_spacing).(wave)(turbine).(DOF)) / normalization;
+
+                                extra_row_wavelength_values{row,j}(end+1) = value;
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % CONDITIONAL MEANS BY ROW AND WAVELENGTH
+    % ALL WAVE STEEPNESSES AND FARM SPACINGS
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+    row_wavelength_mean = nan(4, length(wavelengths));
+
+    % Different marker shapes identify turbine rows
+    row_mean_shapes = {'o', 's', '^', 'd'};
+
+    % Small horizontal offsets separate the four row means
+    % Set to zeros(1,4) to plot at the exact wavelengths
+    row_offsets = [-0.09, -0.03, 0.03, 0.09];
+
+    for rr = 1:4
+        for w = 1:length(wavelengths)
+
+            values = row_wavelength_values{rr,w};
+            values = values(isfinite(values));
+
+            if ~isempty(values)
+                row_wavelength_mean(rr,w) = mean(values);
+            end
+        end
+
+        % Plot after all individual scatters
+        valid = isfinite(row_wavelength_mean(rr,:));
+
+        if any(valid)
+            scatter(wavelengths(valid) + row_offsets(rr), ...
+                    row_wavelength_mean(rr,valid), ...
+                    1 * marker_size, 'filled', ...
+                    'Marker', row_mean_shapes{rr}, ...
+                    'MarkerFaceColor', 'black', ...
+                    'MarkerEdgeColor', 'white', ...
+                    'LineWidth', 0.1, ...
+                    'DisplayName', sprintf('Row %1.0f', rr));
+        end
+    end
+
+
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % CONDITIONAL MEANS: SX50 EXTRA WAVELENGTHS
+    % EACH ROW; ALL AVAILABLE WAVE STEEPNESSES
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+    extra_row_wavelength_mean = nan(4, length(extra_wavelengths_num));
+
+    % Match the main-wavelength mean markers
+    row_mean_shapes = {'o', 's', '^', 'd'};
+    row_offsets = [-0.09, -0.03, 0.03, 0.09];
+
+    for rr = 1:4
+        for j = 1:length(extra_wavelengths_num)
+
+            values = extra_row_wavelength_values{rr,j};
+            values = values(isfinite(values));
+
+            if ~isempty(values)
+                extra_row_wavelength_mean(rr,j) = mean(values);
+            end
+        end
+
+        % Overlay means after all individual scatters
+        valid = isfinite(extra_row_wavelength_mean(rr,:));
+
+        if any(valid)
+            scatter(extra_wavelengths_num(valid) + row_offsets(rr), ...
+                    extra_row_wavelength_mean(rr,valid), ...
+                    1 * marker_size, 'filled', ...
+                    'Marker', row_mean_shapes{rr}, ...
+                    'MarkerFaceColor', 'black', ...
+                    'MarkerEdgeColor', 'white', ...
+                    'LineWidth', 0.1, ...
+                    'HandleVisibility', 'off');
+        end
+    end
+
+
+    if c == 1
+        % leg = legend('Location', 'northwest', 'Box', 'off', 'interpreter', 'latex', 'fontsize', tickFontSize, 'orientation', 'horizontal');
+        % leg.Layout.Tile = 'north';
+        legend('Location', 'northwest', 'Box', 'off', 'interpreter', 'latex', 'fontsize', tickFontSize, 'orientation', 'vertical');
+    end
+
+    if c ~= 1
+        yticklabels({})
+    end
+
+    c = c + 1;
+
+    hold off
+    box on
+    xlim([1.5, 5.5])
+    ylim([-0.02, 0.22])
+
+    % yscale('log')
+end
+xlabel(t, '$\lambda \mathbin{/} D$', 'Interpreter','latex', 'fontsize', labelFontSize)
+ylabel(t, "$\eta^{'}$ [rad]", 'Interpreter','latex', 'fontsize', labelFontSize)
+linkaxes(h, 'x')
+
+linkaxes(h(1:3), 'y')
+% linkaxes(h(4:6), 'y')
+% xlim([1.5, 5.5])
+% xlim([0, 0.1])
+% ylim([0, 2.2])
+
+% clear d DOF name symb norm_symb h st wave_steepness steep s caze farm_spacing tmpX tmpY P
+% clear w wave harmonic_ratio amplitude normalization leg row turbine t available_wave_cases
+
+
+
+
+
+%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PLOTTING: MOTION RMS HEATMAP
+% FIXED WAVELENGTH AND TURBINE
+% STREAMWISE SPACING AGAINST WAVE STEEPNESS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+clc; close all
+
+% Select wavelength and turbine
+selected_wavelength = 5;       % lambda / D; also supports 2.5 and 5/1.5
+selected_turbine = centers(1);
+
+selected_row = turbineRow(selected_turbine, farm_arrangement);
+
+% Wave case naming
+if abs(selected_wavelength - 2.5) < 1e-6
+    wave_prefix = 'LM25';
+elseif abs(selected_wavelength - (5/1.5)) < 1e-6
+    wave_prefix = 'LM33';
+else
+    wave_prefix = ['LM', num2str(selected_wavelength)];
+end
+
+% Plot settings
+labelFontSize = 12;
+tickFontSize = 10;
+
+% Sort conditions for plotting
+spacing_values = sort(farm_spacings);
+steepness_values = sort(wave_steepnesses);
+
+% Select DOFs
+DOF_indices = 4:length(DOFs);
+
+% Store the plotted values
+rms_heatmaps = struct();
+
+% Plotting
+figure('color', 'white')
+t = tiledlayout(1, length(DOF_indices), ...
+                'TileSpacing', 'compact', ...
+                'Padding', 'compact');
+
+sgtitle(sprintf(['%s Floating Wind Farm: Turbine %1.0f (Row %1.0f), ', ...
+                 '$\\lambda / D = %1.2f$'], ...
+                 farm_arrangement, selected_turbine, selected_row, ...
+                 selected_wavelength), ...
+        'Interpreter', 'latex');
+
+% Loop through DOF
+for d = 1:length(DOF_indices)
+    DOF = DOFs{DOF_indices(d)};
+
+    % Properly name DOF
+    name = DOF_names.(DOF);
+    symb = DOF_symbs.(DOF);
+
+    % Rows: wave steepness; columns: farm spacing
+    rms_values = nan(length(steepness_values), length(spacing_values));
+
+    % Loop through farm spacings
+    for s = 1:length(spacing_values)
+        farm_spacing = ['SX', num2str(round(spacing_values(s) * 10))];
+
+        % Check that farm spacing is available
+        if ~isfield(deviations, farm_spacing)
+            continue
+        end
+
+        available_wave_cases = fieldnames(deviations.(farm_spacing));
+
+        % Loop through wave steepnesses
+        for st = 1:length(steepness_values)
+            wave_steepness = steepness_values(st);
+            steep = compose('%02d', round(100 * wave_steepness));
+
+            wave = [wave_prefix, '_AK', steep{1}];
+
+            % Check that wave case is available
+            if ismember(wave, available_wave_cases)
+
+                value = deviations.(farm_spacing).(wave)(selected_turbine).(DOF);
+
+                % Convert rotations into rad
+                if ismember(DOF, rotations)
+                    value = deg2rad(value);
+                end
+
+                if isfinite(value)
+                    rms_values(st,s) = value;
+                end
+            end
+        end
+    end
+
+    % Store values for later inspection
+    rms_heatmaps.(DOF) = rms_values;
+
+    % Plotting
+    ax = nexttile;
+    hold on
+
+    % Use equally spaced cells with the actual conditions as tick labels
+    im = imagesc(ax, 1:length(spacing_values), ...
+                     1:length(steepness_values), rms_values);
+
+    % Missing cases appear grey
+    im.AlphaData = isfinite(rms_values);
+    ax.Color = [0.9, 0.9, 0.9];
+    ax.YDir = 'normal';
+
+    colormap(ax, slanCM('YlGnBu'))
+    cb = colorbar;
+    clim([0, inf])
+
+    if ismember(DOF, rotations)
+        cb.Label.String = 'RMS fluctuation (rad)';
+    else
+        cb.Label.String = 'RMS fluctuation (native units)';
+    end
+
+    title(sprintf('%s ($%s$)', name, symb), ...
+          'Interpreter', 'latex', 'FontSize', 14)
+
+    xticks(1:length(spacing_values))
+    xticklabels(compose('%1.1f', spacing_values))
+
+    yticks(1:length(steepness_values))
+    yticklabels(compose('%1.2f', steepness_values))
+
+    xlim([0.5, length(spacing_values) + 0.5])
+    ylim([0.5, length(steepness_values) + 0.5])
+
+    set(ax, 'FontSize', tickFontSize, 'Layer', 'top', 'ticklabelinterpreter', 'latex')
+    
+
+    % Display the RMS value within each cell
+    color_limits = clim(ax);
+
+    for s = 1:length(spacing_values)
+        for st = 1:length(steepness_values)
+
+            value = rms_values(st,s);
+
+            if isfinite(value)
+
+                % White text on darker cells; black on lighter cells
+                text_color = 'black';
+                if value < mean(color_limits)
+                    text_color = 'white';
+                end
+
+                % text(s, st, sprintf('%1.3g', value), ...
+                %      'HorizontalAlignment', 'center', ...
+                %      'VerticalAlignment', 'middle', ...
+                %      'Color', text_color, ...
+                %      'FontSize', tickFontSize);
+            else
+                % text(s, st, '--', ...
+                %      'HorizontalAlignment', 'center', ...
+                %      'VerticalAlignment', 'middle', ...
+                %      'Color', [0.4, 0.4, 0.4], ...
+                %      'FontSize', tickFontSize);
+            end
+        end
+    end
+
+    hold off
+    box on
+end
+
+xlabel(t, '$S_x / D$', ...
+       'Interpreter', 'latex', 'FontSize', labelFontSize)
+
+ylabel(t, '$ak$', ...
+       'Interpreter', 'latex', 'FontSize', labelFontSize)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -459,15 +941,11 @@ clear w wave harmonic_ratio amplitude normalization leg row turbine t available_
 % CONSIDERING ALL TURBINES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% Which turbine to plot
-% turbine = 7;
-
 
 % Plotting
 clc; close all
 figure('color','white')
 t = tiledlayout(2,3);
-% sgtitle(sprintf('%s Floating Wind Farm: Row %1.0f Normalized STD', farm_arrangement, row), 'Interpreter', 'latex')
 
 % Loop through DOF
 for d = 1:length(DOFs)
@@ -483,9 +961,11 @@ for d = 1:length(DOFs)
     title(sprintf('%s ($%s$): $\\sigma_{%s}$', name, symb, symb), 'interpreter', 'latex', 'fontsize', 14)
     hold on 
 
-    for turbine = 1:12
+    % for turbine = 1:12
+    for turbine = 1:3
         row = turbineRow(turbine, farm_arrangement);
         colors = row_colors.(sprintf('Row%1.0f', row));
+
         % Loop through farm spacings
         for s = 1:length(farm_spacings)
             farm_spacing = ['SX', num2str(farm_spacings(s) * 10)];
@@ -493,6 +973,7 @@ for d = 1:length(DOFs)
     
             % Loop through wave steepesses
             % for st = 1:length(wave_steepnesses)
+            % for st = 1:3
             for st = 1:3
                 wave_steepness = wave_steepnesses(st);
                 steep = compose('%02d', round(100 * wave_steepness));
@@ -525,13 +1006,13 @@ for d = 1:length(DOFs)
         
                         % Normalizations
                         if ismember(DOF, translations)
-                            % amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
-                            amplitude = wavelengths(w) * 0.15;
+                            amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
+                            % amplitude = wavelengths(w) * 0.15;
                             % normalization = amplitude;
                             normalization = 1;
                         elseif ismember(DOF, rotations)
-                            % amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
-                            amplitude = wavelengths(w) * 0.15;
+                            amplitude = (wave_steepness * wavelengths(w) * 0.15) / (2 * pi);
+                            % amplitude = wavelengths(w) * 0.15;
                             % normalization = wave_steepness;
                             normalization = 1;
                         end
@@ -661,7 +1142,7 @@ for d = 1:length(DOFs)
 
         % Loop through wave steepesses
         % for st = 1:length(wave_steepnesses)
-        for st = 3
+        for st = 1:3
             wave_steepness = wave_steepnesses(st);
             steep = compose('%02d', round(100 * wave_steepness));
 

@@ -158,9 +158,9 @@ ylim([-50, 50])
 % full_tracking.(arrangement).(farm_spacing).(wave)(t).(DOF)waves
 
 DOF = 'yaw_kal';
-farm_arrangement = 'Staggered';
+farm_arrangement = 'Inline';
 farm_spacing = 'SX50';
-turbine = 9;
+turbine = 3;
 waves = fields(full_tracking.(farm_arrangement).(farm_spacing));
 
 amplitudes = nan(1, length(waves));

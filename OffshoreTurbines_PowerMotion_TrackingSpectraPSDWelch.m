@@ -1349,8 +1349,12 @@ addPanelLabelsFixed(fig, h, {'a', 'b'}, 'FontSize', 10, 'OffsetPts', [-2,-82])
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 % Center turbines based on arrangement
-turbine_catalog.Inline.centers = [2,5,8,10];
-turbine_catalog.Staggered.centers = [2,4,7,9];
+% turbine_catalog.Inline.centers = [2,5,8,10];
+% turbine_catalog.Staggered.centers = [2,4,7,9];
+
+turbine_catalog.Inline.centers = [2,5,8,8];
+turbine_catalog.Staggered.centers = [2,4,7,7];
+
 
 labelFontSize = 10;
 tickFontSize = 8;
@@ -1368,9 +1372,7 @@ num_rows = length(turbine_catalog.(farm_arrangements{1}).centers);
 % Plotting
 clc; close all
 clear h
-% figure('color','white', 'Units', 'centimeters', 'position', [8,8,16,12])
-figure('color','white', 'Units', 'centimeters', 'position', [8,8,16,8])
-% t = tiledlayout(length(DOFs),num_rows, 'padding', 'tight', 'TileSpacing', 'tight');
+fig = figure('color','white', 'Units', 'centimeters', 'position', [8,8,16,8]);
 t = tiledlayout(length(DOFs)/2, num_rows, 'padding', 'tight', 'TileSpacing', 'tight');
 
 ccc = 1;
@@ -1561,7 +1563,7 @@ for d = 1:3
             sub_marks = [0.5,1.5, 2.5];
             sub_labels = {'0.5', '1.5', '2.5'};
             for ii = 1:length(sub_marks)
-                xline(sub_marks(ii), 'linestyle', '-', ...
+                xline(sub_marks(ii), 'linestyle', '--', ...
                   'label', sub_labels{ii}, ...
                   'LabelVerticalAlignment', 'top', ...
                   'LabelOrientation', 'horizontal', ...
@@ -1598,7 +1600,12 @@ linkaxes(h, 'x')
 linkaxes(h(1:12), 'y')
 ylim([1E-12, 1E-1])
 
-
+% Save figure
+% figure_folder = '/Users/zeinsadek/Desktop/Experiments/Offshore/Publishing/PowerMotion/Tracking/Results';
+% filename = 'Offshore_PowerMotion_Tracking_Spectra_Translations.pdf';
+% pause(3)
+% exportgraphics(fig, fullfile(figure_folder, filename), 'resolution', 600)
+% close all
 
 clear d DOF name symb h turbine t spacing wave colors available_wave_cases i P r
 clear st steep w wave_steepness ar arrangement line_style arrangement_styles num_rows ccc ax
@@ -1606,6 +1613,268 @@ clear frequency_tmp spectra_tmp median_frequency num_cases interpolated_spectra
 clear c frequency frequency_ind valid median_spectra normalized_frequency power_spectra s
 
 
+
+
+%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PLOTTING: SPECTRA FOR DIFFERENT WAVES
+% CENTER TURBINES
+% FREQUENCY NORMALIZED BY WAVE FREQUENCY
+% ALL FARM SPACINGS
+% INLINE AND STAGGERED
+% ROTATION DOFS
+% MEDIAN SPECTRA FOR EACH ARRANGEMENT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Center turbines based on arrangement
+% turbine_catalog.Inline.centers = [2,5,8,10];
+% turbine_catalog.Staggered.centers = [2,4,7,9];
+
+turbine_catalog.Inline.centers = [2,5,8,8];
+turbine_catalog.Staggered.centers = [2,4,7,7];
+
+
+labelFontSize = 10;
+tickFontSize = 8;
+
+% Line styles for Inline and Staggered
+arrangement_styles = {'-', ':'};
+
+% Shared normalized frequency grid for median computation
+% Interpolation does not increase the underlying PSD resolution
+median_frequency = (0:0.01:3).';
+
+% Number of turbine rows
+num_rows = length(turbine_catalog.(farm_arrangements{1}).centers);
+
+% Plotting
+clc; close all
+clear h
+fig = figure('color','white', 'Units', 'centimeters', 'position', [8,8,16,8]);
+t = tiledlayout(length(DOFs)/2, num_rows, 'padding', 'tight', 'TileSpacing', 'tight');
+
+ccc = 1;
+
+% Loop through DOF
+% for d = 1:length(DOFs)
+for d = 4:6
+
+    % Case to plot
+    DOF = DOFs{d};
+
+    % Properly name DOF
+    name = DOF_names.(DOF);
+    symb = DOF_symbs.(DOF);
+
+    % Loop through turbine rows
+    for r = 1:num_rows
+
+        % Get colors
+        colors = row_colors.(['Row', num2str(r)]);
+
+        % Plotting
+        h(ccc) = nexttile;
+        if d == 4
+            title(sprintf('Row %1.0f', r), 'interpreter', 'latex', 'fontsize', labelFontSize)
+        end
+        hold on
+
+        % Temporary storage for spectra from each arrangement
+        frequency_tmp = cell(length(farm_arrangements), 1);
+        spectra_tmp = cell(length(farm_arrangements), 1);
+
+        for ar = 1:length(farm_arrangements)
+            frequency_tmp{ar} = {};
+            spectra_tmp{ar} = {};
+        end
+
+        % Loop through farm arrangements
+        for ar = 1:length(farm_arrangements)
+            arrangement = farm_arrangements{ar};
+
+            % Get center turbine for this arrangement and row
+            turbine = turbine_catalog.(arrangement).centers(r);
+            line_style = arrangement_styles{ar};
+
+            % Loop through farm spacings
+            for s = 1:length(farm_spacings)
+                spacing = ['SX', num2str(farm_spacings(s) * 10)];
+                available_wave_cases = fieldnames(spectra.(arrangement).(spacing));
+
+                % Loop through steepnesses
+                for st = 1:length(wave_steepnesses)
+                    wave_steepness = wave_steepnesses(st);
+                    steep = compose('%02d', round(100 * wave_steepness));
+
+                    % Loop through wavelengths
+                    for w = 1:length(wavelengths)
+                        wave = ['LM', num2str(wavelengths(w)), '_AK', steep{1}];
+
+                        % Check that wave case is available in spectra
+                        if ismember(wave, available_wave_cases)
+
+                            % Get data
+                            normalized_frequency = spectra.(arrangement).(spacing).(wave)(turbine).(DOF).f_norm;
+                            power_spectra = spectra.(arrangement).(spacing).(wave)(turbine).(DOF).Pxx;
+
+                            % Plot lines
+                            P = plot(normalized_frequency, power_spectra, ...
+                                     'color', colors(w,:), 'linewidth', 1, ...
+                                     'linestyle', line_style, ...
+                                     'HandleVisibility', 'off');
+                            P.Color(4) = steepness_alpha(st);
+
+                            % Store spectra for median computation
+                            frequency_tmp{ar}{end+1} = normalized_frequency(:);
+                            spectra_tmp{ar}{end+1} = power_spectra(:);
+
+                        end
+                    end
+                end
+            end
+        end
+
+        % Compute and plot medians after all individual spectra
+        for ar = 1:length(farm_arrangements)
+            arrangement = farm_arrangements{ar};
+            line_style = arrangement_styles{ar};
+
+            num_cases = length(spectra_tmp{ar});
+            interpolated_spectra = nan(length(median_frequency), num_cases);
+
+            % Loop through stored spectra
+            for c = 1:num_cases
+
+                % Get data
+                frequency = frequency_tmp{ar}{c};
+                power_spectra = spectra_tmp{ar}{c};
+
+                % Remove invalid values
+                valid = isfinite(frequency) & isfinite(power_spectra);
+                frequency = frequency(valid);
+                power_spectra = power_spectra(valid);
+
+                % Ensure unique, sorted frequencies for interpolation
+                [frequency, frequency_ind] = unique(frequency);
+                power_spectra = power_spectra(frequency_ind);
+
+                if length(frequency) < 2
+                    continue
+                end
+
+                % Interpolate onto shared grid without extrapolation
+                interpolated_spectra(:,c) = interp1( ...
+                    frequency, power_spectra, median_frequency, ...
+                    'linear', nan);
+
+            end
+
+            if num_cases == 0
+                continue
+            end
+
+            % Pointwise median across all waves and spacings
+            % Each available spectrum receives equal weight
+            median_spectra = median(interpolated_spectra, 2, 'omitnan');
+
+            % Plot median spectra in black
+            plot(median_frequency, median_spectra, ...
+                 'color', 'black', 'linewidth', 1.5, ...
+                 'linestyle', line_style, ...
+                 'HandleVisibility', 'off');
+
+        end
+        hold off
+
+        % Formatting
+        ax = gca;
+        set(ax, 'FontSize', tickFontSize)
+        set(ax, 'TickLabelInterpreter', 'latex');
+
+        if r ~= 1
+            yticklabels({})
+        end
+
+        if d ~= 6
+            xticklabels({})
+        end
+
+        if r == 1
+            ylabel(sprintf('%s ($%s$)', name, symb), ...
+                   'Interpreter','latex', 'fontsize', labelFontSize)
+        end
+
+        xlim([0, 2.75])
+        yscale('log')
+
+        % Add markers at harmonics
+        if d == 4
+
+            % Integer markers
+            int_marks = [1,2];
+            int_labels = {'1', '2'};
+            for ii = 1:length(int_marks)
+                xline(int_marks(ii), 'linestyle', '-', ...
+                  'label', int_labels{ii}, ...
+                  'LabelVerticalAlignment', 'top', ...
+                  'LabelOrientation', 'horizontal', ...
+                  'Fontsize', tickFontSize, ...
+                  'LabelHorizontalAlignment', 'center', ...
+                  'interpreter', 'latex', 'HandleVisibility', 'off', ...
+                  'layer', 'bottom')
+            end
+
+            % Sub-harmonic markers
+            sub_marks = [0.5,1.5, 2.5];
+            sub_labels = {'0.5', '1.5', '2.5'};
+            for ii = 1:length(sub_marks)
+                xline(sub_marks(ii), 'linestyle', '--', ...
+                  'label', sub_labels{ii}, ...
+                  'LabelVerticalAlignment', 'top', ...
+                  'LabelOrientation', 'horizontal', ...
+                  'Fontsize', tickFontSize, ...
+                  'LabelHorizontalAlignment', 'center', ...
+                  'interpreter', 'latex', 'HandleVisibility', 'off', ...
+                  'layer', 'bottom')
+            end
+
+        else
+            xline([0.5, 1.5, 2.5], 'linestyle', '--', 'HandleVisibility', 'off', ...
+                  'alpha', 1, 'layer', 'bottom')
+            for i = 1:1:3
+                xline(i, 'linestyle', '-', 'HandleVisibility', 'off', ...
+                      'alpha', 1, 'layer', 'bottom')
+            end
+        end
+
+        ccc = ccc + 1;
+
+    end
+end
+
+xlabel(t, '$f \mathbin{/} f_{wave}$', 'Interpreter','latex', ...
+       'fontsize', labelFontSize)
+
+ylabel(t, 'PSD [rad$^2$ / Hz]', 'Interpreter','latex', 'fontsize', labelFontSize)
+
+% Link translations and rotations separately in both x and y
+% Link y first, then retain a shared x-axis across all tiles
+
+% linkaxes(h(13:24), 'y')
+linkaxes(h, 'x')
+linkaxes(h(1:12), 'y')
+ylim([1E-6, 1E5])
+
+% % Save figure
+% figure_folder = '/Users/zeinsadek/Desktop/Experiments/Offshore/Publishing/PowerMotion/Tracking/Results';
+% filename = 'Offshore_PowerMotion_Tracking_Spectra_Rotations.pdf';
+% pause(3)
+% exportgraphics(fig, fullfile(figure_folder, filename), 'resolution', 600)
+% close all
+
+clear d DOF name symb h turbine t spacing wave colors available_wave_cases i P r
+clear st steep w wave_steepness ar arrangement line_style arrangement_styles num_rows ccc ax
+clear frequency_tmp spectra_tmp median_frequency num_cases interpolated_spectra
+clear c frequency frequency_ind valid median_spectra normalized_frequency power_spectra s
 
 
 
