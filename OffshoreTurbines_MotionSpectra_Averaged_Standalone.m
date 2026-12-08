@@ -379,153 +379,153 @@ end
 % AVERAGE INLINE AND STAGGERED SPECTRA
 % ONE SPECTRAL CURVE PER WAVELENGTH AND DOF
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-combined_spectra = struct;
-
-% Loop through DOFs
-for d = 1:length(DOFs)
-    DOF = DOFs{d};
-    name = DOF_names.(DOF);
-
-    figure('color', 'white', 'units', 'centimeters', ...
-        'position', [10,10,13,8], 'name', [name, ' - Combined PSD'])
-    hold on
-
-    % Loop through wavelengths
-    for w = 1:length(wavelengths)
-        wavelength_name = ['LM', num2str(wavelengths(w))];
-        wavelength_value = wavelengths_from_string.(wavelength_name);
-
-        PSD_tmp = [];
-        average_frequency = [];
-
-        % Collect the averaged spectrum from each arrangement
-        for a = 1:length(farm_arrangements)
-            arrangement = farm_arrangements{a};
-
-            if ~isfield(wavelength_spectra, arrangement) || ...
-                    ~isfield(wavelength_spectra.(arrangement), wavelength_name) || ...
-                    ~isfield(wavelength_spectra.(arrangement).(wavelength_name), DOF)
-                continue
-            end
-
-            result = wavelength_spectra.(arrangement).(wavelength_name).(DOF);
-            frequency = result.f_norm(:);
-            power_spectra = result.Pxx(:);
-
-            % Use the first available arrangement's frequency grid
-            if isempty(average_frequency)
-                average_frequency = frequency;
-                PSD_tmp = nan(length(frequency), 0);
-            end
-
-            % Align grids if necessary, without extrapolation
-            if isequal(frequency, average_frequency)
-                PSD_tmp(:,end+1) = power_spectra;
-            else
-                PSD_tmp(:,end+1) = interp1(frequency, ...
-                    power_spectra, average_frequency, 'linear', nan);
-            end
-        end
-
-        if isempty(PSD_tmp), continue; end
-
-        % Average linear PSD across available arrangements
-        mean_PSD = mean(PSD_tmp, 2, 'omitnan');
-
-        % Save results
-        combined_spectra.(wavelength_name).(DOF).f_norm = average_frequency;
-        combined_spectra.(wavelength_name).(DOF).Pxx = mean_PSD;
-        combined_spectra.(wavelength_name).(DOF).n_arrangements = size(PSD_tmp, 2);
-
-        % Plot
-        plot_power = mean_PSD;
-        plot_power(plot_power <= 0) = nan;
-
-        plot(average_frequency, plot_power, ...
-            'color', colors(w,:), 'linewidth', 1.5, ...
-            'DisplayName', sprintf('$\\lambda/D = %g$', wavelength_value))
-    end
-
-    % Harmonic markers
-    xline(0.5:0.5:3, '--', 'color', [0.75,0.75,0.75], ...
-        'HandleVisibility', 'off')
-
-    set(gca, 'YScale', 'log', 'fontsize', tickFontSize, ...
-        'TickLabelInterpreter', 'latex')
-    xlim([0,3])
-    box on
-
-    title(name, 'fontsize', labelFontSize)
-    xlabel('$f / f_{wave}$', ...
-        'Interpreter', 'latex', 'fontsize', labelFontSize)
-
-    if ismember(DOF, translations)
-        ylabel('PSD [m$^2$/Hz]', ...
-            'Interpreter', 'latex', 'fontsize', labelFontSize)
-    else
-        ylabel('PSD [rad$^2$/Hz]', ...
-            'Interpreter', 'latex', 'fontsize', labelFontSize)
-    end
-
-    if ~isempty(findobj(gca, 'Type', 'line'))
-        legend('interpreter', 'latex', 'box', 'off', ...
-            'location', 'northeast', 'fontsize', tickFontSize)
-    end
-    hold off
-end
-
-
-%% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% PLOTTING FOR THE PAPER, COMPARING DOFS AND I/S
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-arrangement_linestyles.Inline = '-';
-arrangement_linestyles.Staggered = ':';
-
-wavelength_colors.LM2 = '#fb5607';
-wavelength_colors.LM3 = '#ff006e';
-wavelength_colors.LM4 = '#8338ec';
-wavelength_colors.LM5 = '#3a86ff';
-
-clear h
-
-% Plot per DOF with all wavelengths for both Inline and Staggered
-figure('color', 'white', 'units', 'centimeters', 'Position', [10, 10, 16, 12])
-tiledlayout(2, 3, 'TileSpacing', 'compact', 'padding', 'tight')
-
-for d = 1:length(DOFs)
-    DOF = DOFs{d};
-
-    h(d) = nexttile;
-    hold on
-    
-    % Farm arrangements (Inline / Staggered)
-    for a = 1:length(farm_arrangements)
-        arrangement = farm_arrangements{a};
-
-        % Wavelengths
-        for w = 1:length(wavelengths)
-            wavelength_name = ['LM', num2str(wavelengths(w))];
-
-            tmp_x = wavelength_spectra.(arrangement).(wavelength_name).(DOF).f_norm;
-            tmp_y = wavelength_spectra.(arrangement).(wavelength_name).(DOF).Pxx;
-
-            plot(tmp_x, tmp_y, 'linewidth', 2, ...
-                 'linestyle', arrangement_linestyles.(arrangement), ...
-                 'color', wavelength_colors.(wavelength_name))
-        end
-    end
-    hold off
-    yscale('log')
-    xlim([0, 2.25])
-    title(DOF_names.(DOF), 'interpreter', 'latex')
-   
-end
-
-linkaxes(h, 'x')
-linkaxes(h(1:3), 'y')
-linkaxes(h(4:6), 'y')
+% 
+% combined_spectra = struct;
+% 
+% % Loop through DOFs
+% for d = 1:length(DOFs)
+%     DOF = DOFs{d};
+%     name = DOF_names.(DOF);
+% 
+%     figure('color', 'white', 'units', 'centimeters', ...
+%         'position', [10,10,13,8], 'name', [name, ' - Combined PSD'])
+%     hold on
+% 
+%     % Loop through wavelengths
+%     for w = 1:length(wavelengths)
+%         wavelength_name = ['LM', num2str(wavelengths(w))];
+%         wavelength_value = wavelengths_from_string.(wavelength_name);
+% 
+%         PSD_tmp = [];
+%         average_frequency = [];
+% 
+%         % Collect the averaged spectrum from each arrangement
+%         for a = 1:length(farm_arrangements)
+%             arrangement = farm_arrangements{a};
+% 
+%             if ~isfield(wavelength_spectra, arrangement) || ...
+%                     ~isfield(wavelength_spectra.(arrangement), wavelength_name) || ...
+%                     ~isfield(wavelength_spectra.(arrangement).(wavelength_name), DOF)
+%                 continue
+%             end
+% 
+%             result = wavelength_spectra.(arrangement).(wavelength_name).(DOF);
+%             frequency = result.f_norm(:);
+%             power_spectra = result.Pxx(:);
+% 
+%             % Use the first available arrangement's frequency grid
+%             if isempty(average_frequency)
+%                 average_frequency = frequency;
+%                 PSD_tmp = nan(length(frequency), 0);
+%             end
+% 
+%             % Align grids if necessary, without extrapolation
+%             if isequal(frequency, average_frequency)
+%                 PSD_tmp(:,end+1) = power_spectra;
+%             else
+%                 PSD_tmp(:,end+1) = interp1(frequency, ...
+%                     power_spectra, average_frequency, 'linear', nan);
+%             end
+%         end
+% 
+%         if isempty(PSD_tmp), continue; end
+% 
+%         % Average linear PSD across available arrangements
+%         mean_PSD = mean(PSD_tmp, 2, 'omitnan');
+% 
+%         % Save results
+%         combined_spectra.(wavelength_name).(DOF).f_norm = average_frequency;
+%         combined_spectra.(wavelength_name).(DOF).Pxx = mean_PSD;
+%         combined_spectra.(wavelength_name).(DOF).n_arrangements = size(PSD_tmp, 2);
+% 
+%         % Plot
+%         plot_power = mean_PSD;
+%         plot_power(plot_power <= 0) = nan;
+% 
+%         plot(average_frequency, plot_power, ...
+%             'color', colors(w,:), 'linewidth', 1.5, ...
+%             'DisplayName', sprintf('$\\lambda/D = %g$', wavelength_value))
+%     end
+% 
+%     % Harmonic markers
+%     xline(0.5:0.5:3, '--', 'color', [0.75,0.75,0.75], ...
+%         'HandleVisibility', 'off')
+% 
+%     set(gca, 'YScale', 'log', 'fontsize', tickFontSize, ...
+%         'TickLabelInterpreter', 'latex')
+%     xlim([0,3])
+%     box on
+% 
+%     title(name, 'fontsize', labelFontSize)
+%     xlabel('$f / f_{wave}$', ...
+%         'Interpreter', 'latex', 'fontsize', labelFontSize)
+% 
+%     if ismember(DOF, translations)
+%         ylabel('PSD [m$^2$/Hz]', ...
+%             'Interpreter', 'latex', 'fontsize', labelFontSize)
+%     else
+%         ylabel('PSD [rad$^2$/Hz]', ...
+%             'Interpreter', 'latex', 'fontsize', labelFontSize)
+%     end
+% 
+%     if ~isempty(findobj(gca, 'Type', 'line'))
+%         legend('interpreter', 'latex', 'box', 'off', ...
+%             'location', 'northeast', 'fontsize', tickFontSize)
+%     end
+%     hold off
+% end
+% 
+% 
+% %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% % PLOTTING FOR THE PAPER, COMPARING DOFS AND I/S
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+% arrangement_linestyles.Inline = '-';
+% arrangement_linestyles.Staggered = ':';
+% 
+% wavelength_colors.LM2 = '#fb5607';
+% wavelength_colors.LM3 = '#ff006e';
+% wavelength_colors.LM4 = '#8338ec';
+% wavelength_colors.LM5 = '#3a86ff';
+% 
+% clear h
+% 
+% % Plot per DOF with all wavelengths for both Inline and Staggered
+% figure('color', 'white', 'units', 'centimeters', 'Position', [10, 10, 16, 12])
+% tiledlayout(2, 3, 'TileSpacing', 'compact', 'padding', 'tight')
+% 
+% for d = 1:length(DOFs)
+%     DOF = DOFs{d};
+% 
+%     h(d) = nexttile;
+%     hold on
+% 
+%     % Farm arrangements (Inline / Staggered)
+%     for a = 1:length(farm_arrangements)
+%         arrangement = farm_arrangements{a};
+% 
+%         % Wavelengths
+%         for w = 1:length(wavelengths)
+%             wavelength_name = ['LM', num2str(wavelengths(w))];
+% 
+%             tmp_x = wavelength_spectra.(arrangement).(wavelength_name).(DOF).f_norm;
+%             tmp_y = wavelength_spectra.(arrangement).(wavelength_name).(DOF).Pxx;
+% 
+%             plot(tmp_x, tmp_y, 'linewidth', 2, ...
+%                  'linestyle', arrangement_linestyles.(arrangement), ...
+%                  'color', wavelength_colors.(wavelength_name))
+%         end
+%     end
+%     hold off
+%     yscale('log')
+%     xlim([0, 2.25])
+%     title(DOF_names.(DOF), 'interpreter', 'latex')
+% 
+% end
+% 
+% linkaxes(h, 'x')
+% linkaxes(h(1:3), 'y')
+% linkaxes(h(4:6), 'y')
 
 
 
@@ -827,12 +827,12 @@ grid on
 
 
 
-% Save figure
-figure_folder = '/Users/zeinsadek/Desktop/Experiments/Offshore/Publishing/PowerMotion/Tracking/Results';
-filename = 'Offshore_PowerMotion_Tracking_HarmonicVsSubharmonic.pdf';
-pause(3)
-exportgraphics(fig, fullfile(figure_folder, filename), 'resolution', 600)
-close all
+% % Save figure
+% figure_folder = '/Users/zeinsadek/Desktop/Experiments/Offshore/Publishing/PowerMotion/Tracking/Results';
+% filename = 'Offshore_PowerMotion_Tracking_HarmonicVsSubharmonic.pdf';
+% pause(3)
+% exportgraphics(fig, fullfile(figure_folder, filename), 'resolution', 600)
+% close all
 
 
 
